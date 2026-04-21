@@ -2,6 +2,7 @@
 
 from app.schemas.auth import (
     GoogleAuthRequest,
+    DevLoginRequest,
     UserResponse,
     AuthResponse,
     SessionValidation,
@@ -38,6 +39,7 @@ from app.schemas.artifact import (
 __all__ = [
     # Auth
     "GoogleAuthRequest",
+    "DevLoginRequest",
     "UserResponse",
     "AuthResponse",
     "SessionValidation",

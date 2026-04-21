@@ -3,16 +3,18 @@
  * Google OAuth sign-in page with authorization code flow.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useGoogleLogin } from '@react-oauth/google';
 import { useNavigate } from 'react-router-dom';
-import { Beaker, Sparkles, BookOpen, FileText, Brain, ArrowRight } from 'lucide-react';
+import { Beaker, Sparkles, BookOpen, FileText, Brain, ArrowRight, Zap, Loader2 } from 'lucide-react';
 import { authApi } from '../lib/api';
 import { useAuthStore } from '../stores/authStore';
 
 export function LoginPage() {
     const navigate = useNavigate();
     const { setUser, isAuthenticated } = useAuthStore();
+    const [demoLoading, setDemoLoading] = useState(false);
+    const [demoError, setDemoError] = useState<string | null>(null);
 
     useEffect(() => {
         if (isAuthenticated) navigate('/dashboard');
@@ -34,6 +36,25 @@ export function LoginPage() {
             console.error('Google login error:', error);
         },
     });
+
+    const handleDemoLogin = async () => {
+        setDemoLoading(true);
+        setDemoError(null);
+        try {
+            const response = await authApi.devLogin({});
+            setUser(response.data.user);
+            localStorage.setItem('session_token', response.data.session_token);
+            navigate('/dashboard');
+        } catch (err: any) {
+            console.error('Demo login failed:', err);
+            setDemoError(
+                err?.response?.data?.detail ||
+                    'Demo login is unavailable. Make sure the backend is running.'
+            );
+        } finally {
+            setDemoLoading(false);
+        }
+    };
 
     if (isAuthenticated) return null;
 
@@ -124,6 +145,26 @@ export function LoginPage() {
                             <span className="flex-1 text-center">Continue with Google</span>
                             <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-500 group-hover:translate-x-0.5 transition-all" />
                         </button>
+
+                        <button
+                            onClick={handleDemoLogin}
+                            disabled={demoLoading}
+                            className="w-full flex items-center gap-3 px-6 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-2xl font-semibold text-sm hover:shadow-lg hover:shadow-indigo-500/30 transition-all shadow-sm active:scale-[0.99] group disabled:opacity-70 disabled:cursor-not-allowed"
+                        >
+                            {demoLoading ? (
+                                <Loader2 className="w-5 h-5 animate-spin" />
+                            ) : (
+                                <Zap className="w-5 h-5" />
+                            )}
+                            <span className="flex-1 text-center">
+                                {demoLoading ? 'Preparing demo workspace...' : 'Try the Demo (no sign-up)'}
+                            </span>
+                            <ArrowRight className="w-4 h-4 text-white/80 group-hover:translate-x-0.5 transition-all" />
+                        </button>
+
+                        {demoError && (
+                            <p className="text-xs text-red-500 text-center font-medium">{demoError}</p>
+                        )}
 
                         {/* Divider */}
                         <div className="flex items-center gap-4">

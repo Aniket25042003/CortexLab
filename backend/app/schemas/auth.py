@@ -13,6 +13,12 @@ class GoogleAuthRequest(BaseModel):
     id_token: str
 
 
+class DevLoginRequest(BaseModel):
+    """Request body for dummy/demo login (dev & demos only)."""
+    name: Optional[str] = None
+    email: Optional[str] = None
+
+
 class UserResponse(BaseModel):
     """User data response."""
     id: str
