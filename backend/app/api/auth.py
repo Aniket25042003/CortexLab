@@ -14,7 +14,7 @@ from app.core.database import get_db
 from app.core.security import create_session_token, verify_session_token
 from app.config import get_settings
 from app.models import User
-from app.schemas import GoogleAuthRequest, AuthResponse, UserResponse
+from app.schemas import GoogleAuthRequest, DevLoginRequest, AuthResponse, UserResponse
 
 router = APIRouter()
 settings = get_settings()
@@ -132,6 +132,68 @@ async def google_auth(
             avatar_url=user.avatar_url
         ),
         session_token=session_token
+    )
+
+
+@router.post("/dev-login", response_model=AuthResponse)
+async def dev_login(
+    request: DevLoginRequest,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Dummy/demo login — creates (or reuses) a local demo user and issues a
+    session token. Disabled automatically in production.
+
+    This is intentionally no-OAuth so the app can be tried without Google
+    credentials. Do not enable in production.
+    """
+    if settings.is_production:
+        raise HTTPException(status_code=404, detail="Not found")
+
+    email = (request.email or "demo@cortexlab.local").strip().lower()
+    name = (request.name or "Demo Researcher").strip() or "Demo Researcher"
+    # Stable synthetic google_id so the same demo email always maps to the same user
+    google_id = f"demo:{email}"
+
+    result = await db.execute(select(User).where(User.google_id == google_id))
+    user = result.scalar_one_or_none()
+
+    if not user:
+        user = User(
+            google_id=google_id,
+            email=email,
+            name=name,
+            avatar_url=None,
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+    else:
+        # Keep display name fresh if the caller provided a new one
+        if request.name and user.name != name:
+            user.name = name
+            await db.commit()
+
+    session_token = create_session_token(user.id)
+
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=settings.is_production,
+        samesite="lax",
+        max_age=86400 * 7,
+    )
+
+    return AuthResponse(
+        user=UserResponse(
+            id=user.id,
+            email=user.email,
+            name=user.name,
+            avatar_url=user.avatar_url,
+        ),
+        session_token=session_token,
     )
 
 

@@ -7,16 +7,13 @@
 import { useState, useRef, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import ReactMarkdown from 'react-markdown';
 import {
     Sparkles,
     FileText,
     Upload,
     Loader2,
-    Download,
     ShieldAlert,
     RefreshCw,
-    Maximize2
 } from 'lucide-react';
 import {
     projectsApi,
@@ -26,8 +23,9 @@ import {
     type Artifact,
     type AgentRun,
 } from '../lib/api';
-import { cn, formatRelativeTime, downloadBlob } from '../lib/utils';
+import { cn, formatRelativeTime } from '../lib/utils';
 import { OptionsSelector } from '../components/OptionsSelector';
+import { ArtifactEditor } from '../components/ArtifactEditor';
 import { useAuthStore } from '../stores/authStore';
 
 export function ProjectWorkspace() {
@@ -142,15 +140,6 @@ export function ProjectWorkspace() {
 
     const handleSelectDirection = (direction: any) => {
         deepDiveMutation.mutate(direction);
-    };
-
-    const handleExportDocx = async (artifactId: string, title: string) => {
-        try {
-            const response = await artifactsApi.exportDocx(artifactId);
-            downloadBlob(response.data, `${title}.docx`);
-        } catch (error) {
-            console.error('Export failed:', error);
-        }
     };
 
     return (
@@ -355,44 +344,16 @@ export function ProjectWorkspace() {
                         </div>
                     )}
 
-                    {/* Artifact Viewer (Overlay or Main Content) */}
+                    {/* Artifact Editor (live editing + preview) */}
                     {selectedArtifact && !hasActiveRun && (
-                        <div className="absolute inset-0 flex flex-col bg-white/50 backdrop-blur-sm">
-                            <div className="p-4 border-b border-indigo-500/10 flex items-center justify-between bg-white/80 backdrop-blur-md sticky top-0 z-10">
-                                <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-indigo-50 rounded-lg">
-                                        <FileText className="w-5 h-5 text-indigo-600" />
-                                    </div>
-                                    <div>
-                                        <h3 className="font-bold text-slate-900 line-clamp-1">{selectedArtifact.title}</h3>
-                                        <p className="text-xs text-slate-500 font-medium">
-                                            v{selectedArtifact.version} • {formatRelativeTime(selectedArtifact.updated_at)}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div className="flex gap-2">
-                                    <button
-                                        onClick={() => setSelectedArtifact(null)}
-                                        className="md:hidden btn-secondary p-2"
-                                    >
-                                        <Maximize2 className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                        onClick={() => handleExportDocx(selectedArtifact.id, selectedArtifact.title)}
-                                        className="btn-secondary text-xs flex items-center gap-2"
-                                    >
-                                        <Download className="w-3.5 h-3.5" />
-                                        Export
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="flex-1 overflow-y-auto p-8 lg:px-16 bg-white/40">
-                                <div className="markdown-content prose prose-slate max-w-4xl mx-auto bg-white p-8 md:p-12 rounded-2xl shadow-sm border border-slate-100">
-                                    <ReactMarkdown>{selectedArtifact.content_markdown}</ReactMarkdown>
-                                </div>
-                            </div>
-                        </div>
+                        <ArtifactEditor
+                            artifact={selectedArtifact}
+                            onClose={() => setSelectedArtifact(null)}
+                            onSaved={(updated) => {
+                                setSelectedArtifact(updated);
+                                queryClient.invalidateQueries({ queryKey: ['artifacts', projectId] });
+                            }}
+                        />
                     )}
                 </div>
             </div>

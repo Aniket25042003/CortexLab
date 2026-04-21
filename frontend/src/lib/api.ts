@@ -99,6 +99,8 @@ export interface Artifact {
 export const authApi = {
     googleAuth: (idToken: string) =>
         api.post<{ user: User; session_token: string }>('/auth/google', { id_token: idToken }),
+    devLogin: (payload: { name?: string; email?: string } = {}) =>
+        api.post<{ user: User; session_token: string }>('/auth/dev-login', payload),
     logout: () => api.post('/auth/logout'),
     getMe: () => api.get<User>('/auth/me'),
 };
